@@ -6,6 +6,7 @@ import {
   DepthTexture, FloatType, HalfFloatType, LinearFilter, Matrix4, NoToneMapping, PerspectiveCamera, RenderTarget,
   RGBAFormat, Scene, Vector2, Vector3, WebGPUCoordinateSystem, WebGPURenderer, type Object3D, type Texture,
 } from 'three/webgpu';
+import { projectEye, type EyeTarget } from './eye.ts';
 import { ISLAND_CENTRE } from '../app/contracts.ts';
 import type { Quality } from '../app/quality.ts';
 import type { Gpu } from '../gpu/device.ts';
@@ -249,12 +250,12 @@ fn under_level(xz: vec2f, water: vec2f) -> f32 {
 
   private raw(t: Texture): GPUTexture { return (this.renderer.backend as unknown as { get(t: Texture): { texture: GPUTexture } }).get(t).texture; }
 
-  private resize(): void {
+  private resize(eye?: EyeTarget): void {
     const { shot } = this;
     // A photo is drawn at its own size and at full resolution; sub-frames take the place of the upscaling.
-    const w = shot ? shot.width : Math.max(1, this.canvas.width);
-    const h = shot ? shot.height : Math.max(1, this.canvas.height);
-    const scale = shot ? 1 : this.scale;
+    const w = eye ? eye.width : shot ? shot.width : Math.max(1, this.canvas.width);
+    const h = eye ? eye.height : shot ? shot.height : Math.max(1, this.canvas.height);
+    const scale = shot || eye ? 1 : this.scale;
     const iw = Math.max(1, Math.round(w * scale));
     const ih = Math.max(1, Math.round(h * scale));
     const { below, side, above, zoom } = this.guard;
@@ -332,30 +333,34 @@ fn under_level(xz: vec2f, water: vec2f) -> f32 {
    * `dt`: real seconds since the last frame, for the eye's adaptation. `step`: seconds of world time since
    * the last frame, for motion, drops and specks; less than `dt` in slow motion, 0 while time stands still.
    */
-  render(dt: number, profiler?: Profiler, step = dt): void {
-    this.resize();
+  render(dt: number, profiler?: Profiler, step = dt, eye?: EyeTarget): void {
+    if (eye) {
+      this.camera.fov = Math.atan(1 / eye.projection[5]) * 360 / Math.PI;
+    }
+    this.resize(eye);
     const { shot } = this;
     const { camera, renderer, world, gpu } = this;
     const { device } = gpu;
     const w = this.wet.width;
     const h = this.wet.height;
     const [left, top, bandWidth, bandHeight] = this.band;
-    camera.clearViewOffset();
-    camera.updateProjectionMatrix();
+    const project = (x: number, y: number, width: number, height: number) => {
+      if (eye) projectEye(camera, eye.projection, w, h, x, y, width, height);
+      else camera.setViewOffset(w, h, x, y, width, height);
+    };
+    if (eye) project(0, 0, w, h);
+    else camera.clearViewOffset();
     camera.updateMatrixWorld();
     const viewProj = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     // The opaque pass sees the band around the picture too: the same pixels, more of them.
-    camera.setViewOffset(w, h, -left, -top, bandWidth, bandHeight);
-    camera.updateProjectionMatrix();
+    project(-left, -top, bandWidth, bandHeight);
     this.patches.update(camera, true);
     // The sub-frames of a photo spread over the pixel, as a camera's anti-aliasing would.
     const phase = shot ? shot.index + 1 : (this.index % 16) + 1;
-    const jitter: [number, number] = [halton(phase, 2) - 0.5, halton(phase, 3) - 0.5];
-    camera.setViewOffset(w, h, jitter[0], jitter[1], w, h);
-    camera.updateProjectionMatrix();
+    const jitter: [number, number] = eye ? [0, 0] : [halton(phase, 2) - 0.5, halton(phase, 3) - 0.5];
+    project(jitter[0], jitter[1], w, h);
     const jittered = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    camera.setViewOffset(w, h, jitter[0] - left, jitter[1] - top, bandWidth, bandHeight);
-    camera.updateProjectionMatrix();
+    project(jitter[0] - left, jitter[1] - top, bandWidth, bandHeight);
     for (const s of this.swapped) {
       const [now, old] = s.pair.read === s.pair.a ? [s.a, s.b] : [s.b, s.a];
       for (const n of this.surfaces.nodes) if (n.value === old) n.value = now;
@@ -364,15 +369,17 @@ fn under_level(xz: vec2f, water: vec2f) -> f32 {
 
     this.relight();
     const pre = device.createCommandEncoder({ label: 'view.pre' });
-    this.sky.encode(pre, profiler);
-    const forward = camera.getWorldDirection(new Vector3());
-    world.waves.encode(pre, world.time, profiler);
-    this.caustics.encode(pre, this.sun, { x: camera.position.x + forward.x * 8, z: camera.position.z + forward.z * 8 }, world.time, world.water.seaLevel, profiler);
-    this.shadow.encode(pre, this.sun, camera.position, forward, world.sand.height.read, world.sand.detail, profiler);
-    for (const x of this.extras) x.encode(pre, profiler);
-    this.occlusion.encode(pre, world.sand.height.read, profiler);
+    if (!eye?.secondary) {
+      this.sky.encode(pre, profiler);
+      const forward = camera.getWorldDirection(new Vector3());
+      world.waves.encode(pre, world.time, profiler);
+      this.caustics.encode(pre, this.sun, { x: camera.position.x + forward.x * 8, z: camera.position.z + forward.z * 8 }, world.time, world.water.seaLevel, profiler);
+      this.shadow.encode(pre, this.sun, camera.position, forward, world.sand.height.read, world.sand.detail, profiler);
+      for (const x of this.extras) x.encode(pre, profiler);
+      this.occlusion.encode(pre, world.sand.height.read, profiler);
+    }
     this.under.begin(pre, {
-      camera, jitter, width: w, height: h, outWidth: this.width, outHeight: this.height, sceneOffset: [left, top], sun: this.sun, sunLight: this.sunLight,
+      camera, projection: eye?.projection, jitter, width: w, height: h, outWidth: this.width, outHeight: this.height, sceneOffset: [left, top], sun: this.sun, sunLight: this.sunLight,
       skyLight: this.skyLevel(), seaLevel: world.water.seaLevel, time: world.time, dt: step,
     }, profiler);
     device.queue.submit([pre.finish()]);
@@ -388,8 +395,7 @@ fn under_level(xz: vec2f, water: vec2f) -> f32 {
     const copy = device.createCommandEncoder({ label: 'view.copy' });
     for (const i of [0, 1]) copy.copyTextureToTexture({ texture: this.raw(this.opaque.textures[i]), origin: { x: left, y: top } }, { texture: this.raw(this.wet.textures[i]) }, [w, h]);
     device.queue.submit([copy.finish()]);
-    camera.setViewOffset(w, h, jitter[0], jitter[1], w, h);
-    camera.updateProjectionMatrix();
+    project(jitter[0], jitter[1], w, h);
     renderer.autoClearColor = false;
     renderer.setRenderTarget(this.wet);
     renderer.render(this.sea, camera);
@@ -406,10 +412,10 @@ fn under_level(xz: vec2f, water: vec2f) -> f32 {
     const color = this.under.encodeMedium(post, { color: this.raw(this.wet.texture), depthScene, depthWater }, profiler);
     const { under } = this;
     const overlay = under.wet || under.lens.wet ? (e: GPUCommandEncoder, image: GPUTexture) => under.encodeOverlay(e, image, { depthScene, depthWater }, profiler) : undefined;
-    const target = shot ? shot.target.createView() : this.context.getCurrentTexture().createView();
+    const target = eye ? eye.target : shot ? shot.target.createView() : this.context.getCurrentTexture().createView();
     this.post.encode(post, target, { color, depthScene, sceneOffset: [left, top], depthWater, motion: this.raw(this.wet.textures[1]) },
       { viewProj, prevViewProj: this.prev, invViewProjJittered: jittered.clone().invert(), jitter, near: camera.near, far: camera.far }, dt, world.time, profiler, overlay,
-      shot ? { index: shot.index, count: shot.count } : undefined);
+      shot ? { index: shot.index, count: shot.count } : undefined, eye);
     const done = profiler?.endFrame(post);
     device.queue.submit([post.finish()]);
     done?.();

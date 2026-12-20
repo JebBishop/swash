@@ -159,7 +159,8 @@ fn meter() {
   let mean = sum / weight;
   // Follow brightness only partly: dusk should still feel darker than noon.
   let wanted = P.key + P.ev - mean * P.adapt - (1.0 - P.adapt) * P.anchor;
-  if (P.reset != 0u || E[0] == 0.0) { E[0] = wanted; }
+  // 2 bypasses cross-eye image history while keeping exposure adaptation.
+  if (P.reset == 1u || E[0] == 0.0) { E[0] = wanted; }
   let speed = select(1.1, 2.4, wanted < E[0]);
   E[0] = mix(E[0], wanted, 1.0 - exp(-P.dt * speed));
   E[2] = mean;

@@ -182,8 +182,8 @@ export class Underwater {
     const { camera: cam } = this.view;
     const e = cam.matrixWorld.elements;
     const tan = Math.tan((cam.fov * Math.PI) / 360);
-    const a = (u * 2 - 1) * tan * cam.aspect * cam.near;
-    const b = (1 - v * 2) * tan * cam.near;
+    const a = (u * 2 - 1 + (this.view.projection?.[8] ?? 0)) * tan * cam.aspect * cam.near;
+    const b = (1 - v * 2 + (this.view.projection?.[9] ?? 0)) * tan * cam.near;
     const dx = e[0] * a + e[4] * b - e[8] * cam.near;
     const dy = e[1] * a + e[5] * b - e[9] * cam.near;
     const dz = e[2] * a + e[6] * b - e[10] * cam.near;
@@ -210,11 +210,12 @@ export class Underwater {
     const right = new Vector3(e[0], e[1], e[2]).multiplyScalar(tan * cam.aspect);
     const up = new Vector3(e[4], e[5], e[6]).multiplyScalar(tan);
     const forward = new Vector3(-e[8], -e[9], -e[10]);
-    const corner = forward.clone().sub(right).add(up);
+    const dx = view.projection?.[8] ?? 0, dy = view.projection?.[9] ?? 0;
+    const corner = forward.clone().addScaledVector(right, dx - 1).addScaledVector(up, dy + 1);
     // Unjittered, reversed depth, built here so that the projection state of the camera does not matter.
     const { near, far } = cam;
     const t = near * tan;
-    this.viewProj.makePerspective(-t * cam.aspect, t * cam.aspect, t, -t, near, far, WebGPUCoordinateSystem, true);
+    this.viewProj.makePerspective((dx - 1) * t * cam.aspect, (dx + 1) * t * cam.aspect, (dy + 1) * t, (dy - 1) * t, near, far, WebGPUCoordinateSystem, true);
     this.viewProj.multiply(new Matrix4().copy(cam.matrixWorld).invert());
     const { caustics } = this.src;
     const { absorption, scattering } = this.optics;

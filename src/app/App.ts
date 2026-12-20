@@ -446,6 +446,13 @@ export class App {
     this.view.sky.update({ sunElevation: elevation * rad, sunAzimuth: azimuth * rad, moonElevation: moonElevation * rad, moonAzimuth: moonAzimuth * rad });
   }
 
+  immersive = false;
+
+  /** The headset owns timing. Advance the world once, then render all eyes. */
+  xrFrame(dt: number, draw: () => void): void {
+    this.update(dt, draw);
+  }
+
   /**
    * Runs the loop. The browser calls it at every refresh of the display; the pacer (pacer.ts) lets a frame through
    * only when the target frame rate allows one, so a 240 Hz display draws 60 frames a second when 60 are set. The
@@ -456,6 +463,7 @@ export class App {
     let skipped = false, call = -Infinity;
     const tick = (now: number): void => {
       requestAnimationFrame(tick);
+      if (this.immersive) { this.last = now; return; }
       if (skipped) this.governor.refreshed(now - call);
       skipped = false;
       call = now;
@@ -524,7 +532,7 @@ export class App {
   }
 
   /** One frame: the visitor, the world and the picture. Returns the main thread's milliseconds for it. */
-  private update(dt: number): number {
+  private update(dt: number, draw?: () => void): number {
     const t = performance.now();
     this.onFrame?.(dt);
     // The visitor first: the physics has to know what the hands do in this frame.
@@ -538,7 +546,8 @@ export class App {
     this.view.sky.update({ time: this.world.time });
     this.lightCamp(step);
     this.listen(dt, step);
-    this.view.render(dt, this.profiler, step);
+    if (draw) draw();
+    else this.view.render(dt, this.profiler, step);
     this.frames++;
     const cpu = performance.now() - t;
     this.frameCpu += (cpu - this.frameCpu) * 0.05;
@@ -635,7 +644,8 @@ export class App {
 
   /** Physics, then water, sand and spray in one encoder, as src/physics/Physics.ts describes. */
   private simulate(dt: number): void {
-    const { physics, world, view, profiler } = this;
+    const { physics, world, view } = this;
+    const profiler = this.immersive ? undefined : this.profiler;
     const { device } = this.gpu;
     const { spray } = view;
     physics.update(dt);

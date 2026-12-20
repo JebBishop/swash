@@ -96,7 +96,8 @@ export class Post {
   private readonly sampler: GPUSampler;
   private readonly kernels: Record<'resolve' | 'meter' | 'bloomFirst' | 'bloomDown' | 'bloomUp' | 'sharpen', Kernel>;
   private readonly exposure: GPUBuffer;
-  private final!: GPURenderPipeline;
+  private readonly finals = new Map<GPUTextureFormat, GPURenderPipeline>();
+  private readonly module: GPUShaderModule;
   /** Kept in light times the exposure of its frame, see post.wgsl. */
   private history!: PingPong;
   /** The resolved picture in light, what the passes after the resolve read. */
@@ -118,7 +119,7 @@ export class Post {
       exposureHint: 'f32', key: 'f32', ev: 'f32', adapt: 'f32', anchor: 'f32', bloom: 'f32', bloomSpread: 'f32', contrast: 'f32',
       saturation: 'f32', sharpen: 'f32', grain: 'f32', vignette: 'f32', time: 'f32',
       photo: 'u32', exposure: 'u32', n2t: 'f32', iso: 'f32', tanHalf: 'f32', aberration: 'f32', well: 'f32', readNoise: 'f32', grid: 'u32', outside: 'f32',
-      frame: 'vec4f', balance0: 'vec4f', balance1: 'vec4f', balance2: 'vec4f',
+      pointer: 'vec4f', frame: 'vec4f', balance0: 'vec4f', balance1: 'vec4f', balance2: 'vec4f',
     });
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
     const code = this.params.wgsl + postCode;
@@ -131,10 +132,22 @@ export class Post {
     this.exposure = device.createBuffer({ label: 'exposure', size: 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
     this.meter = new Readback(device, 16, 'exposure.read', 2);
     this.focus = new Focus(device);
-    const module = compileModule(device, 'post.final', `${this.params.wgsl}
+    this.module = compileModule(device, 'post.final', `${this.params.wgsl}
 @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)); return vec4f(p * 2.0 - 1.0, 0.0, 1.0); }
 ${finalCode}`);
-    this.final = device.createRenderPipeline({ label: 'post.final', layout: 'auto', vertex: { module, entryPoint: 'vs' }, fragment: { module, entryPoint: 'fs', targets: [{ format }] } });
+    this.pipeline(format);
+    if (new URLSearchParams(location.search).get('vr') === '1') {
+      this.pipeline(format === 'rgba8unorm' ? 'bgra8unorm' : 'rgba8unorm');
+    }
+  }
+
+  private pipeline(format: GPUTextureFormat): GPURenderPipeline {
+    const cached = this.finals.get(format);
+    if (cached) return cached;
+    const module = this.module;
+    const pipeline = this.device.createRenderPipeline({ label: 'post.final', layout: 'auto', vertex: { module, entryPoint: 'vs' }, fragment: { module, entryPoint: 'fs', targets: [{ format }] } });
+    this.finals.set(format, pipeline);
+    return pipeline;
   }
 
   /** `scale`: the output against the usual picture; a large photo gets wider bloom levels to look the same. */
@@ -171,7 +184,7 @@ ${finalCode}`);
    * `shot`: one sub-frame of a photo; each starts without history, and only the last one draws to `target`.
    */
   encode(encoder: GPUCommandEncoder, target: GPUTextureView, inp: PostInputs, cam: PostCamera, dt: number, time: number, profiler?: Profiler,
-    overlay?: (encoder: GPUCommandEncoder, image: GPUTexture) => GPUTexture, shot?: PostShot): void {
+    overlay?: (encoder: GPUCommandEncoder, image: GPUTexture) => GPUTexture, shot?: PostShot, eye?: { format: GPUTextureFormat; pointer?: number[] }): void {
     const { kernels: k, params: P, sampler: smp, width, height } = this;
     const look = this.photo;
     const sceneOffset = inp.sceneOffset ?? [0, 0];
@@ -188,8 +201,8 @@ ${finalCode}`);
     }
     const fresh = this.reset || shot !== undefined;
     P.set({
-      viewProj: cam.viewProj, prevViewProj: cam.prevViewProj, invViewProjJittered: cam.invViewProjJittered, jitter: cam.jitter,
-      inSize: [inp.color.width, inp.color.height], outSize: [width, height], sceneOffset, reset: fresh ? 1 : 0, dt,
+      pointer: eye?.pointer ?? [0, 0, 0, 0], viewProj: cam.viewProj, prevViewProj: cam.prevViewProj, invViewProjJittered: cam.invViewProjJittered, jitter: cam.jitter,
+      inSize: [inp.color.width, inp.color.height], outSize: [width, height], sceneOffset, reset: fresh ? 1 : eye ? 2 : 0, dt,
       exposureHint: 0.6, key: this.key, ev: look ? (look.autoIso ? look.compensation : 0) : this.ev, adapt: this.adapt, anchor: 0.3, bloom: this.bloom, bloomSpread: 0.66,
       contrast: this.contrast, saturation: this.saturation, sharpen: this.sharpen, grain: look ? look.grain * 0.05 : this.grain,
       vignette: look ? look.vignette : this.vignette, time, ...this.camera(look, shot !== undefined),
@@ -243,9 +256,10 @@ ${finalCode}`);
     }
 
     const out = encoder.beginRenderPass({ label: 'post.final', ...(profiler?.pass('final') as object), colorAttachments: [{ view: target, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] });
-    out.setPipeline(this.final);
+    const pipeline = this.pipeline(eye?.format ?? this.format);
+    out.setPipeline(pipeline);
     out.setBindGroup(0, this.device.createBindGroup({
-      layout: this.final.getBindGroupLayout(0),
+      layout: pipeline.getBindGroupLayout(0),
       entries: [{ binding: 0, resource: { buffer: P.buffer } }, { binding: 1, resource: smp }, { binding: 2, resource: shown.createView() }, { binding: 3, resource: this.up[0].createView() }, { binding: 4, resource: { buffer: this.exposure } }],
     }));
     out.draw(3);

@@ -48,7 +48,13 @@ if (automated || query.get('lock') === 'play') playPointerLock();
 // Ego controls wherever there is a mouse; a touch screen alone keeps its gestures.
 const ego = query.get('ego') !== '0' && matchMedia('(any-pointer: fine)').matches;
 const asked = query.get('ui');
-const withUi = asked === null ? !automated : asked !== '0' && asked !== 'false';
+const vr = query.get('vr') === '1';
+const withUi = !vr && (asked === null ? !automated : asked !== '0' && asked !== 'false');
+const panel = vr ? document.body.appendChild(document.createElement('div')) : null;
+if (panel) {
+  panel.style.cssText = 'position:fixed;top:20px;left:20px;max-width:80vw;background:#082535ed;color:white;padding:16px 20px;border-radius:14px;font:16px/1.5 system-ui';
+  panel.textContent = 'Swash VR · Loading beach…';
+}
 const language = query.get('lang');
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const settings = new Settings();
@@ -102,10 +108,14 @@ if (guarded && unfinishedLoad()) ui.showTrouble('crashed');
 else {
   if (guarded) beginLoad();
   app = await App.create(canvas, {
-    settings, scene, quality: (query.get('quality') as QualityName | null) ?? undefined,
-    onProgress: (fraction, stage) => ui?.setProgress(fraction, STAGES[stage]),
+    settings, scene, quality: (query.get('quality') as QualityName | null) ?? (vr ? 'low' : undefined),
+    onProgress: (fraction, stage) => {
+      ui?.setProgress(fraction, STAGES[stage]);
+      if (panel) panel.textContent = Math.round(fraction * 100) + '% · ' + STAGES[stage].en;
+    },
   }).catch((error: unknown) => {
     // Without the interface the error stays uncaught, so tests see it.
+    if (panel) panel.textContent = 'Swash VR could not load. Check WebGPU and hardware acceleration. ' + String(error);
     if (!ui) throw error;
     endLoad();
     console.error('[swash]', error);
@@ -127,7 +137,11 @@ async function run(app: App, ui: Ui | null): Promise<void> {
   // The interface asks for the sound at the first gesture; without it any gesture starts it.
   if (!ui) for (const type of ['pointerdown', 'keydown'] as const) addEventListener(type, () => void audio.unlock(), { capture: true });
 
-  const controls = query.has('still') ? null : app.drive({
+  if (panel) {
+    const { installVR } = await import('./app/vr.ts');
+    installVR(app, panel, query, () => void audio.unlock());
+  }
+  const controls = vr || query.has('still') ? null : app.drive({
     events: ui ? { toolMenu: (request) => ui.toolRing.open(request), toolChange: (tool) => sizeHint(ui, tool), spawnMenu: (request) => spawnMenu(app, ui, request), undoSpawn: () => undoSpawn(app, ui) } : {},
     pinned: automated && !ui,
     cursor: query.get('cursor') !== '0',

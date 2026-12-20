@@ -29,6 +29,7 @@ export interface UnderwaterSources {
 export interface LevelHook { code: string; bindings: Record<string, Resource> }
 
 export interface UnderwaterView {
+  projection?: Float32Array;
   /** matrixWorld, fov, aspect, near and far are read; projection matrices are not. */
   camera: PerspectiveCamera;
   /** Offset of the samples from the pixel centres in pixels, as passed to setViewOffset. */

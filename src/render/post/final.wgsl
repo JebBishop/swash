@@ -107,5 +107,11 @@ fn sensor(c: vec3f, pos: vec2f, iso: f32) -> vec3f {
       o = mix(o, vec3f(1.0), 0.42 * line);
     }
   }
+  if (P.pointer.w > 0.0) {
+    let r = max(4.0, size.y * 0.005);
+    let edge = abs(distance(pos.xy, P.pointer.xy * size) - r);
+    o = mix(o, vec3f(0.01), 1.0 - smoothstep(1.7, 3.0, edge));
+    o = mix(o, mix(vec3f(1.0), vec3f(0.12, 1.0, 0.68), P.pointer.z), 1.0 - smoothstep(0.6, 1.6, edge));
+  }
   return vec4f(clamp(o, vec3f(0.0), vec3f(1.0)), 1.0);
 }

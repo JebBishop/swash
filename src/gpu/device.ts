@@ -24,7 +24,8 @@ const WANTED: GPUFeatureName[] = [
 
 export async function createGpu(): Promise<Gpu> {
   if (!navigator.gpu) throw new GpuUnsupportedError('webgpu-missing');
-  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  const xrCompatible = new URLSearchParams(location.search).get('vr') === '1' && 'XRGPUBinding' in globalThis;
+  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance', xrCompatible });
   if (!adapter) throw new GpuUnsupportedError('adapter-missing');
   if (!adapter.features.has('float32-filterable')) throw new GpuUnsupportedError('float32-filterable-missing');
 
