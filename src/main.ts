@@ -48,7 +48,8 @@ if (automated || query.get('lock') === 'play') playPointerLock();
 // Ego controls wherever there is a mouse; a touch screen alone keeps its gestures.
 const ego = query.get('ego') !== '0' && matchMedia('(any-pointer: fine)').matches;
 const asked = query.get('ui');
-const vr = query.get('vr') === '1';
+const stereo = query.get('stereo') === '1';
+const vr = stereo || query.get('vr') === '1';
 const withUi = !vr && (asked === null ? !automated : asked !== '0' && asked !== 'false');
 const panel = vr ? document.body.appendChild(document.createElement('div')) : null;
 if (panel) {
@@ -137,7 +138,10 @@ async function run(app: App, ui: Ui | null): Promise<void> {
   // The interface asks for the sound at the first gesture; without it any gesture starts it.
   if (!ui) for (const type of ['pointerdown', 'keydown'] as const) addEventListener(type, () => void audio.unlock(), { capture: true });
 
-  if (panel) {
+  if (panel && stereo) {
+    const { preview } = await import('./app/preview.ts');
+    preview(app, panel, () => void audio.unlock());
+  } else if (panel) {
     const { installVR } = await import('./app/vr.ts');
     installVR(app, panel, query, () => void audio.unlock());
   }

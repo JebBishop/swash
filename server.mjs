@@ -7,7 +7,7 @@ const types = { '.js': 'text/javascript', '.html': 'text/html', '.wasm': 'applic
 createServer(async (req, res) => {
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
-    const file = resolve(root, '.' + (path === '/' ? '/index.html' : path));
+    const file = resolve(root, '.' + (path === '/' || path === '/stereo.html' ? '/index.html' : path));
     if (!file.startsWith(root) || file.includes(':', 3)) throw Error();
     const data = await readFile(file);
     res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' });

@@ -10,7 +10,13 @@ Experimental WebXR build for Windows, SteamVR and Chrome. Start with the headset
 4. Open http://127.0.0.1:5180/?vr=1 in Chrome with hardware acceleration enabled. Allow the shaders to finish loading. Click Enter VR, approve the browser prompt and put on the headset.
 5. Exit via SteamVR or the browser's Exit VR button. Press Ctrl+C in the server window to stop it. Open http://127.0.0.1:5180/ for ordinary desktop play.
 
-## Controls
+## Headset-free stereo preview
+
+Open http://127.0.0.1:5180/?stereo=1 with the local server running. For Vite, append `/?stereo=1` to its local address. The Windows launcher also accepts `/stereo.html?stereo=1`.
+
+Drag to look around, move with WASD, use Q and E to move down and up, and press R to reset. The preview renders two views 64 mm apart on the same screen. It requires WebGPU and runs without SteamVR. Head tracking and controller input still require a headset.
+
+## VR controls
 
 - Look, lean and move within your tracked play space. The first tracked pose sets your starting direction. No physical collision boundaries are simulated.
 - Hold the left trigger and point at nearby ground. Release on a green ring to teleport. The right stick turns in 30 degree steps.
