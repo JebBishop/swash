@@ -138,6 +138,18 @@ class Rig {
 export function installVR(app: App, panel: HTMLElement, query: URLSearchParams, unlock: () => void): void {
   const button = document.createElement('button');
   button.style.cssText = 'padding:10px 18px;border:0;border-radius:9px;font:bold 16px system-ui;background:#9bf1db;color:#093336;cursor:pointer';
+  const stereo = document.createElement('button');
+  stereo.textContent = 'Stereo Preview';
+  stereo.style.cssText = button.style.cssText;
+  stereo.style.background = 'transparent';
+  stereo.style.color = '#9bf1db';
+  stereo.style.boxShadow = 'inset 0 0 0 1px currentColor';
+  stereo.onclick = () => {
+    const url = new URL(location.href);
+    url.searchParams.delete('vr');
+    url.searchParams.set('stereo', '1');
+    location.assign(url);
+  };
   const info = document.createElement('div');
   info.style.cssText = 'font-size:14px;margin-top:8px;max-width:380px';
   const desktop = document.createElement('a');
@@ -152,7 +164,7 @@ export function installVR(app: App, panel: HTMLElement, query: URLSearchParams, 
   guide.style.color = '#9bf1db';
   const actions = document.createElement('div');
   actions.style.cssText = 'display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px';
-  actions.append(button, guide, desktop);
+  actions.append(button, stereo, guide, desktop);
   panel.replaceChildren(actions, info);
   const scale = Math.max(0.35, Math.min(1, Number(query.get('vrScale')) || 0.65));
   let active: XRSession | undefined;
