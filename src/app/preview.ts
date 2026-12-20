@@ -32,7 +32,7 @@ export function preview(app: App, panel: HTMLElement, unlock: () => void) {
   window.onkeyup = e => keys.delete(e.code);
   window.onblur = () => keys.clear();
   panel.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;padding:10px 18px;border-radius:12px;background:#07222ce8;color:white;font:14px/1.6 system-ui;text-align:center;user-select:none';
-  panel.innerHTML='<b style="color:#a4efdb">Stereo preview</b>　 Drag to look · WASD move · Q/E down/up · R reset　<a href="/?quality=low" style="color:white">Desktop</a>';
+  panel.innerHTML='<b style="color:#a4efdb">Stereo preview</b>　 Drag to look · WASD move · Q/E down/up · R reset　<a href="/?vr=0&quality=low" style="color:white">Desktop</a>';
   const divider=document.body.appendChild(document.createElement('div'));
   divider.style.cssText='position:fixed;left:50%;top:0;height:100%;width:2px;background:#081b22;pointer-events:none;z-index:1';
   panel.style.zIndex='2';

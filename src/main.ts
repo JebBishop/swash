@@ -20,6 +20,7 @@
  * scene runs; with the interface window.__entered follows once the start screen has gone. A click into the picture
  * captures the mouse (acted out, see ?lock=play), Escape gives it back and brings up the pause menu.
  */
+import { headsetMode } from './app/vrMode.ts';
 import { App, type LoadStage } from './app/App.ts';
 import { BRUSHES, INPUT_MAP, inputMap, toolById, type ToolId } from './app/controls/index.ts';
 import { beginLoad, endLoad, unfinishedLoad } from './app/loadGuard.ts';
@@ -49,7 +50,7 @@ if (automated || query.get('lock') === 'play') playPointerLock();
 const ego = query.get('ego') !== '0' && matchMedia('(any-pointer: fine)').matches;
 const asked = query.get('ui');
 const stereo = query.get('stereo') === '1';
-const vr = stereo || query.get('vr') === '1';
+const vr = stereo || headsetMode();
 const withUi = !vr && (asked === null ? !automated : asked !== '0' && asked !== 'false');
 const panel = vr ? document.body.appendChild(document.createElement('div')) : null;
 if (panel) {

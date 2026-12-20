@@ -1,6 +1,6 @@
 # Swash VR for Valve Index
 
-[Launch Swash VR](https://swash-vr.vercel.app/?vr=1) · [Stereo preview](https://swash-vr.vercel.app/?stereo=1) · [Standard desktop](https://swash-ten.vercel.app/)
+[Launch Swash VR](https://swash-vr.vercel.app/) · [Stereo preview](https://swash-vr.vercel.app/?stereo=1) · [Standard desktop](https://swash-ten.vercel.app/)
 
 The hosted version runs in Chrome without Node.js, Git or a local server. WebGPU support in WebXR is experimental. The settings below are starting points for a Valve Index and RTX 4080 Super on Windows. Performance and controller mappings still need testing on the headset.
 

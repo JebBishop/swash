@@ -9,6 +9,7 @@
  * Passes: post (temporal resolve) -> [overlay, photo trail or sub-frame mean] -> post.after (meter, bloom)
  * -> sharpen (sharpen.wgsl, skipped at 0) -> final (bloom mix, lens, exposure, tone curve).
  */
+import { headsetMode } from '../../app/vrMode.ts';
 import type { Matrix4 } from 'three/webgpu';
 import { compileModule, Kernel } from '../../gpu/kernel.ts';
 import type { Profiler } from '../../gpu/profiler.ts';
@@ -136,7 +137,7 @@ export class Post {
 @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)); return vec4f(p * 2.0 - 1.0, 0.0, 1.0); }
 ${finalCode}`);
     this.pipeline(format);
-    if (new URLSearchParams(location.search).get('vr') === '1') {
+    if (headsetMode()) {
       this.pipeline(format === 'rgba8unorm' ? 'bgra8unorm' : 'rgba8unorm');
     }
   }

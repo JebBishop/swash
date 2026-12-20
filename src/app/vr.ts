@@ -141,7 +141,7 @@ export function installVR(app: App, panel: HTMLElement, query: URLSearchParams, 
   const info = document.createElement('div');
   info.style.cssText = 'font-size:14px;margin-top:8px;max-width:380px';
   const desktop = document.createElement('a');
-  desktop.href = './';
+  desktop.href = './?vr=0';
   desktop.textContent = 'Desktop mode';
   desktop.style.color = 'white';
   const guide = document.createElement('a');
