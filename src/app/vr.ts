@@ -143,8 +143,17 @@ export function installVR(app: App, panel: HTMLElement, query: URLSearchParams, 
   const desktop = document.createElement('a');
   desktop.href = './';
   desktop.textContent = 'Desktop mode';
-  desktop.style.cssText = 'color:white;margin-left:18px';
-  panel.replaceChildren(button, desktop, info);
+  desktop.style.color = 'white';
+  const guide = document.createElement('a');
+  guide.href = 'https://github.com/JebBishop/swash/blob/feature/index-vr/VR.md';
+  guide.textContent = 'Setup & compatibility tests';
+  guide.target = '_blank';
+  guide.rel = 'noopener noreferrer';
+  guide.style.color = '#9bf1db';
+  const actions = document.createElement('div');
+  actions.style.cssText = 'display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px';
+  actions.append(button, guide, desktop);
+  panel.replaceChildren(actions, info);
   const scale = Math.max(0.35, Math.min(1, Number(query.get('vrScale')) || 0.65));
   let active: XRSession | undefined;
   const ready = () => {
