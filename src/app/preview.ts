@@ -1,4 +1,5 @@
 import { Euler, Vector3 } from 'three/webgpu';
+import { headsetMode } from './vrMode.ts';
 import type { App } from './App.ts';
 
 export function preview(app: App, panel: HTMLElement, unlock: () => void) {
@@ -31,8 +32,20 @@ export function preview(app: App, panel: HTMLElement, unlock: () => void) {
   };
   window.onkeyup = e => keys.delete(e.code);
   window.onblur = () => keys.clear();
-  panel.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;padding:10px 18px;border-radius:12px;background:#07222ce8;color:white;font:14px/1.6 system-ui;text-align:center;user-select:none';
-  panel.innerHTML='<b style="color:#a4efdb">Stereo preview</b>　 Drag to look · WASD move · Q/E down/up · R reset　<a href="/?vr=0&quality=low" style="color:white">Desktop</a>';
+  panel.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 16px;box-sizing:border-box;width:max-content;max-width:92vw;padding:10px 18px;border-radius:12px;background:#07222ce8;color:white;font:14px/1.6 system-ui;text-align:center;user-select:none';
+  panel.innerHTML = '<b style="color:#a4efdb">Stereo preview</b><span>Drag to look · WASD move · Q/E down/up · R reset</span><a href="/?vr=0&quality=low" style="color:white">Desktop</a>';
+  const back = document.createElement('button');
+  back.textContent = 'Back to VR';
+  back.style.cssText = 'padding:8px 14px;border:0;border-radius:9px;font:bold 14px system-ui;background:#9bf1db;color:#093336;cursor:pointer';
+  back.onclick = () => {
+    const url = new URL('./', location.href);
+    url.search = location.search;
+    url.searchParams.delete('stereo');
+    url.searchParams.delete('vr');
+    if (!headsetMode(url)) url.searchParams.set('vr', '1');
+    location.assign(url);
+  };
+  panel.prepend(back);
   const divider=document.body.appendChild(document.createElement('div'));
   divider.style.cssText='position:fixed;left:50%;top:0;height:100%;width:2px;background:#081b22;pointer-events:none;z-index:1';
   panel.style.zIndex='2';
