@@ -1,8 +1,53 @@
 # Swash VR for Valve Index
 
-Experimental WebXR build for Windows, SteamVR and Chrome. Start with the headset at 90 Hz and the default low preset. No performance target has been verified on an Index.
+[Launch Swash VR](https://swash-vr.vercel.app/?vr=1) · [Stereo preview](https://swash-vr.vercel.app/?stereo=1) · [Standard desktop](https://swash-ten.vercel.app/)
 
-## Run the Windows package
+The hosted version runs in Chrome without Node.js, Git or a local server. WebGPU support in WebXR is experimental. The settings below are starting points for a Valve Index and RTX 4080 Super on Windows. Performance and controller mappings still need testing on the headset.
+
+## Set up SteamVR
+
+1. Start SteamVR and confirm the Index, both controllers and base stations are tracking.
+2. On your desktop, open **SteamVR → Settings → OpenXR**. If the tab is hidden, select **Show** under **Advanced Settings**.
+3. Check **Current OpenXR Runtime**. If it lists another runtime, click **Set SteamVR as OpenXR Runtime**. This changes the default for other OpenXR apps too.
+4. Under **Video**, start at **90 Hz** with **Render Resolution** set to **Custom, 100%**. Leave **Motion Smoothing** at its default.
+
+## Set up Chrome
+
+Update Chrome, then paste each Chrome address below into the address bar.
+
+1. Open `chrome://settings/system` and turn on **Use graphics acceleration when available**.
+2. Set both experimental flags to **Enabled** if they appear in your Chrome version.
+   - **WebXR Projection Layers** — `chrome://flags/#webxr-projection-layers`
+   - **WebXR/WebGPU Binding** — `chrome://flags/#webxr-webgpu-binding`
+3. Click **Relaunch** to apply the changes.
+4. Open `chrome://gpu`. Look for **WebGPU: Hardware accelerated** and confirm Chrome recognizes the NVIDIA GPU.
+
+See [Chrome’s WebGPU troubleshooting guide](https://developer.chrome.com/docs/web-platform/webgpu/troubleshooting-tips) and [WebGPU in WebXR](https://toji.dev/2025/03/03/experimenting-with-webgpu-in-webxr.html) for background.
+
+## Test the headset connection
+
+Keep SteamVR running. Open each sample in Chrome, click **Enter XR** and allow virtual reality access when prompted. Exit the first session before starting the second.
+
+| Test | Expected result in the Index |
+| --- | --- |
+| 1. [Standard WebXR session](https://immersive-web.github.io/webxr-samples/immersive-vr-session.html) | A simple WebGL scene appears in the headset. |
+| 2. [WebGPU VR sample](https://immersive-web.github.io/webxr-samples/webgpu/vr-barebones.html) | A rainbow triangle appears in the headset. |
+
+If the first test fails, check tracking, the active OpenXR runtime and Chrome’s **Virtual reality** site permission. If only the second fails, check WebGPU acceleration and the two flags. Chrome builds vary in their support for WebGPU in WebXR.
+
+## Launch the hosted VR version
+
+Exit the sample, keep SteamVR open and choose a preset below. Wait for Swash to finish loading, click **Enter VR** and allow virtual reality access for the Swash site.
+
+| Preset | Swash quality | XR resolution scale |
+| --- | --- | --- |
+| [Start here](https://swash-vr.vercel.app/?vr=1&quality=low&vrScale=0.65) | Low | 65% |
+| [Performance](https://swash-vr.vercel.app/?vr=1&quality=low&vrScale=0.5) | Low | 50% |
+| [More detail](https://swash-vr.vercel.app/?vr=1&quality=medium&vrScale=0.75) | Medium | 75% |
+
+These scales apply inside Swash. Leave SteamVR at 100% while comparing them. Exit VR before switching presets.
+
+## Optional local Windows package
 
 1. Install Node.js LTS from https://nodejs.org/ if needed. Extract the entire ZIP to a folder.
 2. Start SteamVR. Confirm the headset and both controllers track. Select SteamVR as the active OpenXR runtime in SteamVR settings if needed.
@@ -12,7 +57,7 @@ Experimental WebXR build for Windows, SteamVR and Chrome. Start with the headset
 
 ## Headset-free stereo preview
 
-Open http://127.0.0.1:5180/?stereo=1 with the local server running. For Vite, append `/?stereo=1` to its local address. The Windows launcher also accepts `/stereo.html?stereo=1`.
+Open the [hosted stereo preview](https://swash-vr.vercel.app/?stereo=1) or visit http://127.0.0.1:5180/?stereo=1 with the local server running. For Vite, append `/?stereo=1` to its local address. The Windows launcher also accepts `/stereo.html?stereo=1`.
 
 Drag to look around, move with WASD, use Q and E to move down and up, and press R to reset. The preview renders two views 64 mm apart on the same screen. It requires WebGPU and runs without SteamVR. Head tracking and controller input still require a headset.
 
@@ -26,9 +71,9 @@ Drag to look around, move with WASD, use Q and E to move down and up, and press 
 
 ## Troubleshooting
 
-If Enter VR is unavailable or the session request fails, confirm Chrome can run the WebGPU VR sample at https://immersive-web.github.io/webxr-samples/webgpu/vr-barebones.html . Check chrome://flags for WebXR/WebGPU Binding and WebXR Projection Layers if available. Restart Chrome after changes. Browser support varies. If the sample also fails, check the runtime and browser before changing Swash.
+If both samples work but Swash fails, check the Swash site’s **Virtual reality** permission and reload. Record any error shown in the desktop panel along with your Chrome version and which tests passed.
 
-The desktop panel reports submitted XR frames per second, not compositor timing. Check SteamVR frame timing too. If motion is uneven, try http://127.0.0.1:5180/?vr=1&vrScale=0.5 . Default scale is 0.65. For more detail try http://127.0.0.1:5180/?vr=1&quality=medium&vrScale=0.75 . Restart the VR session after reloading. Stop if movement feels uncomfortable.
+The desktop panel counts submitted XR frames per second. Check SteamVR frame timing too. If motion is uneven, try the 50% preset. Stop if movement feels uncomfortable.
 
 ## Building from the repository
 
